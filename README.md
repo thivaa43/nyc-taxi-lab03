@@ -147,3 +147,50 @@ Run `dbt debug` with the root `.env` and verify the connection fields before run
 - Customer IDs are immutable.
 - The CDC demo assumes sequential source transactions and one consumer.
 - No real TLC data or full historical archive is required.
+
+## Completed Pipeline Verification
+
+### ETL Monthly Loads
+
+Loaded January, February, and March 2024 using the bundled synthetic data.
+
+| Month | Loaded Trips | Total Fares |
+|---|---:|---:|
+| January 2024 | 2 | 33.00 |
+| February 2024 | 2 | 40.00 |
+| March 2024 | 2 | 30.00 |
+| **Total** | **6** | **103.00** |
+
+A simulated failure during January replacement raised a RuntimeError. Database verification confirmed that the original January records remained unchanged, demonstrating transaction rollback.
+
+A subsequent corrected January replacement succeeded. Re-running the January–March backfill returned SKIP for all three months, demonstrating idempotent processing.
+
+### dbt Build
+
+Command executed from the `dbt` directory:
+
+`uv run --env-file ../.env dbt build --profiles-dir .`
+
+**Result: PASS=17, WARN=0, ERROR=0, SKIP=0, TOTAL=17.**
+
+- 5 models built successfully.
+- 12 tests passed.
+- 2 sources configured.
+- `dim_locations`: 3 rows.
+- `fct_trips`: 6 rows.
+- `daily_taxi_report`: 6 rows.
+
+### Data Reconciliation
+
+Verified that the raw data, fact table, and daily report agreed:
+
+| Layer | Trip Count | Total Fares |
+|---|---:|---:|
+| Raw | 6 | 103.00 |
+| Fact | 6 | 103.00 |
+| Daily Report | 6 | 103.00 |
+
+### CDC Final Verification
+
+The CDC checkpoint reached event ID **6**. Source and target customer IDs and cities matched after processing.
+
